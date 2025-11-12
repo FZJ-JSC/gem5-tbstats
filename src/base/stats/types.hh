@@ -56,6 +56,7 @@ typedef double Result;
 /** vector of results. */
 typedef std::vector<Result> VResult;
 
+typedef unsigned int count_type;
 typedef unsigned int size_type;
 typedef unsigned int off_type;
 
@@ -85,6 +86,29 @@ struct SparseHistData
 {
     MCounter cmap;
     Counter samples;
+};
+
+/** Data structure of FixedBinStat */
+struct FixedBinStatData
+{
+    MCounter cmap;
+    std::vector<uint32_t> sum;
+    std::vector<count_type> bin_samples;
+
+    unsigned long N;
+    size_type bin_size;
+};
+
+/** Data structure of FixedBinRank */
+struct FixedBinRankData
+{
+    // Counted over all bins
+    std::vector<std::vector<std::pair<uint32_t,uint64_t>>> sampled_frequency;
+    std::vector<uint32_t>       sampled_counts;
+
+    unsigned long N;
+    size_type bin_size;
+    unsigned max_freq_rank;
 };
 
 } // namespace statistics

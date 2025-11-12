@@ -2529,6 +2529,265 @@ class SparseHistogram : public SparseHistBase<SparseHistogram, SparseHistStor>
     }
 };
 
+template <class Stat>
+class FixedBinStatInfoProxy : public InfoProxy<Stat, FixedBinStatInfo>
+{
+  public:
+    FixedBinStatInfoProxy(Stat &stat) : InfoProxy<Stat, FixedBinStatInfo>(stat) {}
+};
+template <class Derived, class Stor>
+class FixedBinStatBase : public DataWrap<Derived, FixedBinStatInfoProxy>
+{
+  public:
+    typedef FixedBinStatInfoProxy<Derived> Info;
+    typedef Stor Storage;
+    typedef typename Stor::Params Params;
+
+  protected:
+    /** The storage for this stat. */
+    char storage[sizeof(Storage)];
+
+  protected:
+    /**
+     * Retrieve the storage.
+     * @return The storage object for this stat.
+     */
+    Storage *
+    data()
+    {
+        return reinterpret_cast<Storage *>(storage);
+    }
+
+    /**
+     * Retrieve a const pointer to the storage.
+     * @return A const pointer to the storage object for this stat.
+     */
+    const Storage *
+    data() const
+    {
+        return reinterpret_cast<const Storage *>(storage);
+    }
+
+    void
+    doInit()
+    {
+        new (storage) Storage(this->info()->getStorageParams());
+        this->setInit();
+    }
+
+  public:
+    FixedBinStatBase(Group *parent, const char *name,
+                   const units::Base *unit,
+                   const char *desc)
+        : DataWrap<Derived, FixedBinStatInfoProxy>(parent, name, unit, desc)
+    {
+    }
+
+    /**
+     * Add a value to the distribtion n times. Calls sample on the storage
+     * class.
+     * @param v The value to add.
+     * @param n The number of times to add it, defaults to 1.
+     */
+    //template <typename U>
+    void sample(count_type x_t) { data()->sample(x_t); }
+
+    /**
+     * Return the number of entries in this stat.
+     * @return The number of entries.
+     */
+    size_type size() const { return data()->size(); }
+    /**
+     * Return true if no samples have been added.
+     * @return True if there haven't been any samples.
+     */
+    bool zero() const { return data()->zero(); }
+
+    void
+    prepare()
+    {
+        Info *info = this->info();
+        data()->prepare(info->getStorageParams(), info->data);
+    }
+
+    /**
+     * Reset stat value to default
+     */
+    void
+    reset()
+    {
+        data()->reset(this->info()->getStorageParams());
+    }
+};
+
+class FixedBinStat : public FixedBinStatBase<FixedBinStat, FixedBinStatStor>
+{
+  public:
+    FixedBinStat(Group *parent = nullptr)
+        : FixedBinStatBase<FixedBinStat, FixedBinStatStor>(parent, nullptr,
+            units::Unspecified::get(), nullptr)
+    {
+    }
+
+    FixedBinStat(Group *parent, const char *name,
+                    const char *desc = nullptr)
+        : FixedBinStatBase<FixedBinStat, FixedBinStatStor>(parent, name,
+            units::Unspecified::get(), desc)
+    {
+    }
+
+    FixedBinStat(Group *parent, const char *name, const units::Base *unit,
+                    const char *desc = nullptr)
+        : FixedBinStatBase<FixedBinStat, FixedBinStatStor>(parent, name, unit,
+                                                          desc)
+    {
+    }
+
+    /**
+     * Set the parameters of this correlator. @sa FixedBinStatStor::Params
+     * @param max_k The number of elements in the correlator
+     * @return A reference to this correlator.
+     */
+    FixedBinStat &
+    init(size_type bin_size = 0)
+    {
+        FixedBinStatStor::Params *params = new FixedBinStatStor::Params(bin_size);
+        this->setParams(params);
+        this->doInit();
+        return this->self();
+    }
+};
+
+
+
+template <class Stat>
+class FixedBinRankInfoProxy : public InfoProxy<Stat, FixedBinRankInfo>
+{
+  public:
+    FixedBinRankInfoProxy(Stat &stat) : InfoProxy<Stat, FixedBinRankInfo>(stat) {}
+};
+template <class Derived, class Stor>
+class FixedBinRankBase : public DataWrap<Derived, FixedBinRankInfoProxy>
+{
+  public:
+    typedef FixedBinRankInfoProxy<Derived> Info;
+    typedef Stor Storage;
+    typedef typename Stor::Params Params;
+
+  protected:
+    /** The storage for this stat. */
+    char storage[sizeof(Storage)];
+
+  protected:
+    /**
+     * Retrieve the storage.
+     * @return The storage object for this stat.
+     */
+    Storage *
+    data()
+    {
+        return reinterpret_cast<Storage *>(storage);
+    }
+
+    /**
+     * Retrieve a const pointer to the storage.
+     * @return A const pointer to the storage object for this stat.
+     */
+    const Storage *
+    data() const
+    {
+        return reinterpret_cast<const Storage *>(storage);
+    }
+
+    void
+    doInit()
+    {
+        new (storage) Storage(this->info()->getStorageParams());
+        this->setInit();
+    }
+
+  public:
+    FixedBinRankBase(Group *parent, const char *name,
+                   const units::Base *unit,
+                   const char *desc)
+        : DataWrap<Derived, FixedBinRankInfoProxy>(parent, name, unit, desc)
+    {
+    }
+
+    /**
+     * Add a value to the distribtion n times. Calls sample on the storage
+     * class.
+     * @param v The value to add.
+     * @param n The number of times to add it, defaults to 1.
+     */
+    void sample(uint64_t vaddr) { data()->sample(vaddr); }
+
+    /**
+     * Return the number of entries in this stat.
+     * @return The number of entries.
+     */
+    size_type size() const { return data()->size(); }
+    /**
+     * Return true if no samples have been added.
+     * @return True if there haven't been any samples.
+     */
+    bool zero() const { return data()->zero(); }
+
+    void
+    prepare()
+    {
+        Info *info = this->info();
+        data()->prepare(info->getStorageParams(), info->data);
+    }
+
+    /**
+     * Reset stat value to default
+     */
+    void
+    reset()
+    {
+        data()->reset(this->info()->getStorageParams());
+    }
+};
+
+class FixedBinRank : public FixedBinRankBase<FixedBinRank, FixedBinRankStor>
+{
+  public:
+    FixedBinRank(Group *parent = nullptr)
+        : FixedBinRankBase<FixedBinRank, FixedBinRankStor>(parent, nullptr,
+            units::Unspecified::get(), nullptr)
+    {
+    }
+
+    FixedBinRank(Group *parent, const char *name,
+                    const char *desc = nullptr)
+        : FixedBinRankBase<FixedBinRank, FixedBinRankStor>(parent, name,
+            units::Unspecified::get(), desc)
+    {
+    }
+
+    FixedBinRank(Group *parent, const char *name, const units::Base *unit,
+                    const char *desc = nullptr)
+        : FixedBinRankBase<FixedBinRank, FixedBinRankStor>(parent, name, unit,
+                                                          desc)
+    {
+    }
+
+    /**
+     * Set the parameters of this correlator. @sa FixedBinRankStor::Params
+     * @param max_k The number of elements in the correlator
+     * @return A reference to this correlator.
+     */
+    FixedBinRank &
+    init(size_type bin_size = 0, size_type max_freq_rank = 5)
+    {
+        FixedBinRankStor::Params *params = new FixedBinRankStor::Params(bin_size, max_freq_rank);
+        this->setParams(params);
+        this->doInit();
+        return this->self();
+    }
+};
+
 class Temp;
 /**
  * A formula for statistics that is calculated when printed. A formula is

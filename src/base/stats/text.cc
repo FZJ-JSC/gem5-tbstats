@@ -800,6 +800,237 @@ Text::visit(const SparseHistInfo &info)
     print(*stream);
 }
 
+
+/*
+  This struct implements the output methods for the FixedBinStat stat
+*/
+struct FixedBinStatPrintLine : public BasePrint
+{
+    std::string separatorString;
+
+    const FixedBinStatData &data;
+
+    FixedBinStatPrintLine(const Text *text, const FixedBinStatInfo &info);
+    void init(const Text *text, const Info &info);
+    void operator()(std::ostream &stream) const;
+};
+
+/* Call initialization function */
+FixedBinStatPrintLine::FixedBinStatPrintLine(const Text *text, const FixedBinStatInfo &info)
+    : data(info.data)
+{
+    init(text, info);
+}
+
+/* Initialization function */
+void
+FixedBinStatPrintLine::init(const Text *text, const Info &info)
+{
+    setup(text->statName(info.name), info.flags, info.precision,
+        text->descriptions, info.desc, text->enableUnits,
+        info.unit->getUnitString(), text->spaces);
+    separatorString = info.separatorString;
+}
+
+/* Grab data from map and write to output stream */
+void
+FixedBinStatPrintLine::operator()(std::ostream &stream) const
+{
+    if (flags.isSet(nozero) && data.N == 0) return;
+    if (flags.isSet(nozero) && data.bin_size == 0) return;
+
+    std::string base;
+
+    int nameSpaces=0;
+    int valueSpaces=0;
+
+    nameSpaces = 40;
+    valueSpaces = 12;
+
+    base = name + separatorString;
+    ccprintf(stream, "%-*s", nameSpaces, base + "samples");
+    ccprintf(stream, " %*s", valueSpaces, ValueToString(data.N, 0));
+    if (descriptions) {
+        if (!desc.empty())
+            ccprintf(stream, " # %s", desc);
+    }
+    printUnits(stream);
+    stream << std::endl;
+
+    base = name + separatorString;
+    ccprintf(stream, "%-*s", nameSpaces, base + "bin_size");
+    ccprintf(stream, " %*s", valueSpaces, ValueToString(data.bin_size, 0));
+    if (descriptions) {
+        if (!desc.empty())
+            ccprintf(stream, " # %s", desc);
+    }
+    printUnits(stream);
+    stream << std::endl;
+
+    if(!data.bin_samples.empty()) {
+        base = name + separatorString;
+        ccprintf(stream, "%-*s ", nameSpaces, base + "bin_samples");
+        for (const auto &val : data.bin_samples) {
+            ccprintf(stream, "%s,", ValueToString(val, 0));
+        }
+        if (descriptions) {
+            if (!desc.empty())
+                ccprintf(stream, " # %s", desc);
+        }
+        printUnits(stream);
+        stream << std::endl;
+    }
+
+    if(!data.sum.empty()) {
+        base = name + separatorString;
+        ccprintf(stream, "%-*s ", nameSpaces, base + "bin_sum");
+        for (const auto &val : data.sum) {
+            ccprintf(stream, "%s,", ValueToString(val, 0));
+        }
+        if (descriptions) {
+            if (!desc.empty())
+                ccprintf(stream, " # %s", desc);
+        }
+        printUnits(stream);
+        stream << std::endl;
+    }
+
+    if(!data.cmap.empty()) {
+        base = name + separatorString;
+        ccprintf(stream, "%-*s ", nameSpaces, base + "values");
+        for (const auto &[event, count] : data.cmap) {
+            ccprintf(stream, " |");
+            ccprintf(stream, "%s",  ValueToString(event, 0));
+            ccprintf(stream, ",%s", ValueToString(count, 0));
+        }
+        if (descriptions) {
+            if (!desc.empty())
+                ccprintf(stream, " # %s", desc);
+        }
+        printUnits(stream);
+        stream << std::endl;
+    }
+
+}
+
+
+void
+Text::visit(const FixedBinStatInfo &info)
+{
+    if (noOutput(info))
+        return;
+
+    FixedBinStatPrintLine print(this, info);
+    print(*stream);
+}
+
+
+/*
+  This struct implements the output methods for the FixedBinRank stat
+*/
+struct FixedBinRankPrintLine : public BasePrint
+{
+    std::string separatorString;
+
+    const FixedBinRankData &data;
+
+    FixedBinRankPrintLine(const Text *text, const FixedBinRankInfo &info);
+    void init(const Text *text, const Info &info);
+    void operator()(std::ostream &stream) const;
+};
+
+/* Call initialization function */
+FixedBinRankPrintLine::FixedBinRankPrintLine(const Text *text, const FixedBinRankInfo &info)
+    : data(info.data)
+{
+    init(text, info);
+}
+
+/* Initialization function */
+void
+FixedBinRankPrintLine::init(const Text *text, const Info &info)
+{
+    setup(text->statName(info.name), info.flags, info.precision,
+        text->descriptions, info.desc, text->enableUnits,
+        info.unit->getUnitString(), text->spaces);
+    separatorString = info.separatorString;
+}
+
+/* Grab data from map and write to output stream */
+void
+FixedBinRankPrintLine::operator()(std::ostream &stream) const
+{
+    if (flags.isSet(nozero) && data.N == 0) return;
+
+    std::string base;
+
+    int nameSpaces=0;
+    int valueSpaces=0;
+
+    nameSpaces = 40;
+    valueSpaces = 12;
+
+    base = name + separatorString;
+    ccprintf(stream, "%-*s", nameSpaces, base + "samples");
+    ccprintf(stream, " %*s", valueSpaces, ValueToString(data.N, 0));
+    if (descriptions && !desc.empty()) {
+        ccprintf(stream, " # %s", desc);
+    }
+    printUnits(stream);
+    stream << std::endl;
+
+    base = name + separatorString;
+    ccprintf(stream, "%-*s", nameSpaces, base + "bin_size");
+    ccprintf(stream, " %*s", valueSpaces, ValueToString(data.bin_size, 0));
+    if (descriptions && !desc.empty()) {
+        ccprintf(stream, " # %s", desc);
+    }
+    printUnits(stream);
+    stream << std::endl;
+
+    base = name + separatorString;
+    ccprintf(stream, "%-*s", nameSpaces, base + "max_freq_rank");
+    ccprintf(stream, " %*s", valueSpaces, ValueToString(data.max_freq_rank, 0));
+    if (descriptions && !desc.empty()) {
+        ccprintf(stream, " # %s", desc);
+    }
+    printUnits(stream);
+    stream << std::endl;
+
+    if (!data.sampled_counts.empty()) {
+        base = name + separatorString;
+        ccprintf(stream, "%-*s ", nameSpaces, base + "sampled_counts");
+        for (const auto &val : data.sampled_counts) ccprintf(stream, "%s,", ValueToString(val, 0));
+        if (descriptions && !desc.empty()) ccprintf(stream, " # %s", desc);
+        printUnits(stream);
+        stream << std::endl;
+    }
+
+    if (!data.sampled_frequency.empty()) {
+        base = name + ".sampled_frequency" + separatorString;
+        ccprintf(stream, "%-*s ", nameSpaces, base + "sampled_frequency");
+        for (const auto &counts: data.sampled_frequency) {
+            ccprintf(stream, " |");
+            for (const auto &[_count,_addr]: counts) ccprintf(stream, "%" PRIu32 ",%#" PRIx64 ";",  _count, _addr);
+        }
+        if (descriptions && !desc.empty()) ccprintf(stream, " # %s", desc);
+        printUnits(stream);
+        stream << std::endl;
+    }
+
+}
+
+
+void
+Text::visit(const FixedBinRankInfo &info)
+{
+    if (noOutput(info))
+        return;
+
+    FixedBinRankPrintLine print(this, info);
+    print(*stream);
+}
+
 Output *
 initText(const std::string &filename, bool desc, bool spaces)
 {

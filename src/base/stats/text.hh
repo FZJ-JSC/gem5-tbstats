@@ -91,6 +91,8 @@ class Text : public Output
     void visit(const Vector2dInfo &info) override;
     void visit(const FormulaInfo &info) override;
     void visit(const SparseHistInfo &info) override;
+    void visit(const FixedBinStatInfo &info) override;
+    void visit(const FixedBinRankInfo &info) override;
 
     // Group handling
     void beginGroup(const char *name) override;

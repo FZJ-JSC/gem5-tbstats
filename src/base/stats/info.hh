@@ -254,6 +254,20 @@ class SparseHistInfo : public Info
     SparseHistData data;
 };
 
+class FixedBinStatInfo : public Info
+{
+  public:
+    /** Local storage for the entry values, used for printing. */
+    FixedBinStatData data;
+};
+
+class FixedBinRankInfo : public Info
+{
+  public:
+    /** Local storage for the entry values, used for printing. */
+    FixedBinRankData data;
+};
+
 typedef std::map<std::string, Info *> NameMapType;
 NameMapType &nameMap();
 

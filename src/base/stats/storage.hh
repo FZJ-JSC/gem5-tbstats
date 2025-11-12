@@ -30,6 +30,7 @@
 #ifndef __BASE_STATS_STORAGE_HH__
 #define __BASE_STATS_STORAGE_HH__
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 
@@ -780,6 +781,242 @@ class SparseHistStor
         samples = 0;
     }
 };
+
+/**
+ * Templatized storage and interface for a FixedBinStat stat.
+ */
+class FixedBinStatStor
+{
+  private:
+    size_type bin_size;
+    std::vector<uint32_t> sum;
+    std::vector<count_type> bin_samples;
+
+    /** Counter for each bucket. */
+    MCounter cmap;
+
+    /** Counter for number of samples */
+    unsigned long N;
+    Tick start_tick;
+
+  public:
+    /** The parameters for a sparse histogram stat. */
+    struct Params : public StorageParams
+    {
+        /** The number of buckets. */
+        size_type bin_size;
+
+        Params(size_type bin_size)
+          : StorageParams(), bin_size{bin_size}
+        {
+            warn_if(bin_size < 2, "The current bin will be ignored");
+        }
+    };
+
+    FixedBinStatStor(const StorageParams* const storage_params) :
+        bin_size(safe_cast<const Params *>(storage_params)->bin_size),
+        N{0},
+        start_tick{0}
+    {
+        reset(storage_params);
+    }
+
+    /**
+     * Add a value to the correlator
+     * @param val The value to add.
+     * @param number The number of times to add the value.
+     */
+
+    void add_at(std::vector<uint32_t>& V, std::size_t i, uint32_t s) {
+        if (i >= V.size()) V.resize(i + 1, 0u);
+        V[i] += s;
+    }
+     /**
+     * Add a value to the correlator
+     * @param x_t The value to add.
+     * @param cycles The number of cycles since last sample.
+     */
+    void
+    sample(count_type x_t)
+    {
+        cmap[x_t] += 1;
+        if(bin_size==0) {
+            return;
+        }
+
+        std::size_t bin_target = (curTick()-start_tick)/ bin_size ;
+        add_at(sum,bin_target,x_t);
+        add_at(bin_samples,bin_target,1);
+        N++;
+    }
+
+    /**
+     * Return the number of buckets in this distribution.
+     * @return the number of buckets.
+     */
+    size_type size() const { return N; }
+
+    /**
+     * Returns true if any calls to sample have been made.
+     * @return True if any values have been sampled.
+     */
+    bool zero() const { return N == 0; }
+
+    void
+    prepare(const StorageParams* const storage_params, FixedBinStatData &data)
+    {
+        data.N = N;
+        data.cmap = cmap;
+        data.sum = sum;
+        data.bin_samples = bin_samples;
+        data.bin_size = bin_size;
+    }
+
+    /**
+     * Reset stat value to default
+     */
+    void
+    reset(const StorageParams* const storage_params)
+    {
+        start_tick = curTick();
+        N = 0;
+
+        cmap.clear();
+        sum.clear();
+        bin_samples.clear();
+
+        sum.push_back(0);
+        bin_samples.push_back(0);
+    }
+};
+
+
+/**
+ * Templatized storage and interface for a FixedBinRank stat.
+ */
+class FixedBinRankStor
+{
+  private:
+    size_type  bin_size;
+    size_type  max_freq_rank;
+
+    std::map<uint64_t, uint32_t> sampled_objs;
+    std::size_t curr_bin;
+
+    // Counted over all bins
+    std::vector<std::vector<std::pair<uint32_t,uint64_t>>> sampled_frequency;
+    std::vector<uint32_t> sampled_counts;
+
+    /** Counter for total number of samples */
+    unsigned long N;
+    Tick start_tick;
+
+  public:
+    /** The parameters for a sparse histogram stat. */
+    struct Params : public StorageParams
+    {
+        /** The number of buckets. */
+        size_type bin_size;
+        size_type max_freq_rank;
+
+        Params(size_type bin_size, size_type max_freq_rank)
+          : StorageParams(), bin_size{bin_size}, max_freq_rank{max_freq_rank}
+        {
+            warn_if(bin_size < 2, "The current bin will be ignored");
+        }
+    };
+
+    FixedBinRankStor(const StorageParams* const storage_params) :
+        bin_size(safe_cast<const Params *>(storage_params)->bin_size),
+        max_freq_rank(safe_cast<const Params *>(storage_params)->max_freq_rank),
+        sampled_objs{},
+        curr_bin{0},
+        sampled_frequency{},
+        sampled_counts{},
+        N{0},
+        start_tick{0}
+    {
+        reset(storage_params);
+    }
+
+     /**
+     * Add a value to the correlator
+     * @param addr The value to add.
+     * @param cycles The number of cycles since last sample.
+     */
+    void
+    sample(uint64_t obj)
+    {
+        if(bin_size==0) {
+            return;
+        }
+
+        std::size_t target_bin = (curTick()-start_tick)/bin_size ;
+
+        if (target_bin > curr_bin) {
+
+            if (target_bin >= sampled_frequency.size()) sampled_frequency.resize(target_bin + 1, {});
+            if (target_bin >= sampled_counts.size()) sampled_counts.resize(target_bin + 1, 0);
+
+            sampled_frequency[curr_bin] = {};
+
+            std::multimap<uint32_t, Addr, std::greater<uint32_t>> counts_v;
+            std::transform(sampled_objs.begin(), sampled_objs.end(), std::inserter(counts_v, counts_v.begin()), 
+                [](const auto &p) { return std::pair<uint32_t,Addr>(p.second, p.first); }
+            );
+            for (const auto &[_count,_addr]: counts_v) {
+                sampled_frequency[curr_bin].push_back( std::pair<uint32_t,Addr>(_count,_addr) );
+                if(sampled_frequency[curr_bin].size() > max_freq_rank) break;
+            }
+            sampled_objs.clear();
+            curr_bin = target_bin;
+        }
+        sampled_objs[obj]++;
+        sampled_counts[target_bin]++;
+        N++;
+    }
+
+    /**
+     * Return the number of buckets in this distribution.
+     * @return the number of buckets.
+     */
+    size_type size() const { return N; }
+
+    /**
+     * Returns true if any calls to sample have been made.
+     * @return True if any values have been sampled.
+     */
+    bool
+    zero() const { return N == 0; }
+
+    void
+    prepare(const StorageParams* const storage_params, FixedBinRankData &data)
+    {
+        data.N = N;
+        data.bin_size = bin_size;
+        data.max_freq_rank = max_freq_rank;
+
+        data.sampled_frequency = sampled_frequency;
+        data.sampled_counts = sampled_counts;
+
+    }
+
+    /**
+     * Reset stat value to default
+     */
+    void
+    reset(const StorageParams* const storage_params)
+    {
+        start_tick  = curTick();
+        curr_bin = 0;
+        N = 0;
+
+        sampled_objs.clear();
+        sampled_frequency.clear();
+        sampled_counts.clear();
+    }
+};
+
 
 } // namespace statistics
 } // namespace gem5

@@ -60,6 +60,8 @@ class VectorDistInfo;
 class Vector2dInfo;
 class FormulaInfo;
 class SparseHistInfo; // Sparse histogram
+class FixedBinStatInfo; // FixedBinStat
+class FixedBinRankInfo; // FixedBinRank
 
 struct Output
 {
@@ -79,6 +81,8 @@ struct Output
     virtual void visit(const Vector2dInfo &info) = 0;
     virtual void visit(const FormulaInfo &info) = 0;
     virtual void visit(const SparseHistInfo &info) = 0; // Sparse histogram
+    virtual void visit(const FixedBinStatInfo &info) = 0; // FixedBinStat
+    virtual void visit(const FixedBinRankInfo &info) = 0; // FixedBinRank
 };
 
 } // namespace statistics

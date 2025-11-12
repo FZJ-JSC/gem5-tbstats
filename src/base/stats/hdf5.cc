@@ -198,6 +198,18 @@ Hdf5::visit(const SparseHistInfo &info)
     warn_once("HDF5 stat files don't support sparse histograms.\n");
 }
 
+void
+Hdf5::visit(const FixedBinStatInfo &info)
+{
+    warn_once("HDF5 stat files don't support FixedBinStats.\n");
+}
+
+void
+Hdf5::visit(const FixedBinRankInfo &info)
+{
+    warn_once("HDF5 stat files don't support FixedBinRanks.\n");
+}
+
 H5::DataSet
 Hdf5::appendVectorInfo(const VectorInfo &info)
 {
